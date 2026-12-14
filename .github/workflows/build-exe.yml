@@ -72,8 +72,8 @@ jobs:
             dist/SteamVN.exe
             README.txt
           body: |
-            **SteamVN portable** — bypass ISP SNI/DPI blocks on Steam.
+            SteamVN portable — bypasses ISP SNI/DPI blocks on Steam.
 
-            - Tải `SteamVN.exe` về máy Windows 10/11, double-click là chạy (không cần Python).
-            - Vẫn cần một trình duyệt nhân Chromium (Thorium/Chrome/Edge/Brave) — xem README.
-            - Sau khi tải exe: nếu Windows Defender chặn vì "unrecognized app" → More info → Run anyway.
+            - Download SteamVN.exe and run it on Windows 10/11. No Python required.
+            - A Chromium-based browser (Thorium/Chrome/Edge/Brave) is still required, see the README.
+            - SmartScreen may warn about an unsigned exe: More info, then Run anyway.
