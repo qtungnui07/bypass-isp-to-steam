@@ -496,6 +496,47 @@ def get_sysproxy():
         winreg.CloseKey(key)
 
 
+def watchdog_mode(pid):
+    """Tiến trình canh app chính: khi app chết (kể cả bị kill ngang,
+    crash) thì tự trả proxy hệ thống về mặc định."""
+    SYNCHRONIZE = 0x00100000
+    kernel32 = ctypes.windll.kernel32
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    kernel32.OpenProcess.argtypes = [ctypes.wintypes.DWORD,
+                                     ctypes.wintypes.BOOL,
+                                     ctypes.wintypes.DWORD]
+    kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.wintypes.DWORD]
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    handle = kernel32.OpenProcess(SYNCHRONIZE, False, pid)
+    if not handle:
+        # app đã chết trước khi watchdog kịp chạy
+        time.sleep(1.0)
+        cleanup_stale_proxy()
+        return
+    try:
+        while kernel32.WaitForSingleObject(handle, 2000) != 0:
+            pass  # WAIT_TIMEOUT -> tiếp tục chờ
+    finally:
+        kernel32.CloseHandle(handle)
+    time.sleep(0.5)  # cho OS đóng socket engine trước khi kiểm tra
+    cleaned = cleanup_stale_proxy()
+    log("Watchdog: app da tat, "
+        + ("da tra proxy he thong ve mac dinh" if cleaned else "khong can lam gi"))
+
+
+def spawn_watchdog(parent_pid):
+    """Khởi động tiến trình canh (chạy song song, ẩn hoàn toàn)."""
+    try:
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable, "--watchdog", str(parent_pid)]
+        else:
+            cmd = [sys.executable, os.path.join(RES_DIR, "app.py"),
+                   "--watchdog", str(parent_pid)]
+        subprocess.Popen(cmd, creationflags=0x08000000, close_fds=True)
+    except Exception:
+        pass
+
+
 def cleanup_stale_proxy():
     """Tắt proxy hệ thống nếu nó trỏ về engine của SteamVN mà engine không chạy.
     Đây là fix cho lỗi 'restart máy bị no internet': proxy còn bật trong
@@ -864,12 +905,20 @@ class CtrlServer(ThreadingHTTPServer):
 
 
 def main():
-    # Chế độ dọn dẹp (được đăng ký chạy lúc đăng nhập Windows):
-    # tắt proxy hệ thống nếu nó còn bật mà engine không chạy.
+    # Chế độ chạy lúc đăng nhập Windows: dọn proxy còn sót.
     if "--cleanup" in sys.argv:
         cleaned = cleanup_stale_proxy()
         log("Cleanup luc dang nhap: "
             + ("da tat proxy he thong cu" if cleaned else "khong can lam gi"))
+        return
+
+    # Chế độ watchdog: canh app chính, app chết là dọn proxy.
+    if "--watchdog" in sys.argv:
+        try:
+            idx = sys.argv.index("--watchdog")
+            watchdog_mode(int(sys.argv[idx + 1]))
+        except (ValueError, IndexError):
+            pass
         return
 
     # Single-instance: mutex + dò cổng. Instance thứ hai chỉ focus
@@ -897,6 +946,7 @@ def main():
     log("SteamVN App khoi dong (control :%d, proxy :%d)"
         % (CTRL_PORT, PROXY_PORT))
     ensure_logon_cleanup()
+    spawn_watchdog(os.getpid())
     threading.Thread(target=engine_loop, daemon=True).start()
     srv.daemon_threads = True
     # Đóng cửa sổ GUI cũ (nếu còn) rồi mở đúng 1 cửa sổ mới — không tích tụ.
