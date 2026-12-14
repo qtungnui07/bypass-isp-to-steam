@@ -16,6 +16,18 @@ real Steam servers completes normally.
 
 ---
 
+## 📥 Download (portable EXE)
+
+No Python? Grab the single portable **`SteamVN.exe`** from
+[**Releases**](https://github.com/qtungnui07/bypass-isp-to-steam/releases) — CI builds it
+automatically from every version tag. Double-click and the GUI opens; everything the app
+writes (logs, pid) stays **next to the exe**, so it's fully portable. It still needs a
+Chromium-based browser on the machine (see Requirements).
+
+> If Windows SmartScreen warns about an unrecognized app (unsigned exe): *More info → Run anyway*.
+
+---
+
 ## 1. How the ISP blocks Steam
 
 The ISP does **not** block the Steam IPs and does **not** poison DNS — changing your DNS to

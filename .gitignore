@@ -16,6 +16,12 @@ analyze_img.ps1
 __pycache__/
 *.pyc
 
+# ---- PyInstaller ----
+build/
+dist/
+*.spec
+SteamVN.ico
+
 # ---- Windows ----
 Thumbs.db
 Desktop.ini
