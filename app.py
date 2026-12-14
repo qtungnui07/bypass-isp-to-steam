@@ -29,11 +29,18 @@ import urllib.request
 import winreg
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
+# Khi đóng gói exe (PyInstaller --onefile): tài nguyên (gui/) nằm trong _MEIPASS,
+# còn file ghi ra (log/pid) đặt cạnh file exe để chạy portable thật sự.
+if getattr(sys, "frozen", False):
+    RES_DIR = sys._MEIPASS
+    WORK_DIR = os.path.dirname(sys.executable)
+else:
+    RES_DIR = os.path.dirname(os.path.abspath(__file__))
+    WORK_DIR = RES_DIR
 DATA_DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "SteamVN")
-LOG_PATH = os.path.join(APP_DIR, "proxy.log")
-PID_PATH = os.path.join(APP_DIR, "app.pid")
-GUI_DIR = os.path.join(APP_DIR, "gui")
+LOG_PATH = os.path.join(WORK_DIR, "proxy.log")
+PID_PATH = os.path.join(WORK_DIR, "app.pid")
+GUI_DIR = os.path.join(RES_DIR, "gui")
 
 PROXY_PORT = 8327
 CTRL_PORT = 8328
