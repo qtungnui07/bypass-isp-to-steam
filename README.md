@@ -144,3 +144,16 @@ Python installation next to `app.py` and name it `SteamVN.exe`; the bat files pi
 
 For personal use, to access a legitimate service from a network that blocks it at the ISP
 level. The proxy never decrypts anything and does not touch non-Steam traffic.
+
+## Data handling
+
+There is no server of the author's and no telemetry of any kind. Everything runs on the
+local machine:
+
+- the only outbound connections are the relayed Steam traffic itself and localhost calls
+  between the app and its GUI; the code contains no other hosts
+- the log file lists domains and IPs and stays on the local disk; nothing is ever sent
+  anywhere, and deleting `proxy.log` removes all of it
+- the GUI is served by the local control server and loads no external resources
+- the release exe is built by GitHub Actions from this public source; anyone can rebuild
+  it locally with the same PyInstaller command instead of trusting the binary
