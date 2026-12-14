@@ -398,28 +398,39 @@ def launch_gui_window():
     log("Da mo cua so SteamVN")
 
 
-def gui_window_exists():
-    try:
-        return bool(ctypes.windll.user32.FindWindowW(None, "SteamVN"))
-    except Exception:
-        return False
+def _gui_pids():
+    """PID các process thorium chạy profile của cửa sổ GUI.
+    Nhận diện theo profile (user-data-dir) chứ không theo tiêu đề cửa sổ —
+    tránh nhầm các cửa sổ khác cũng tên "SteamVN" (vd: thư mục trong Explorer)."""
+    return _pids_by_profile_dir(os.path.join(DATA_DIR, "guiprofile"))
 
 
 def close_all_gui_windows():
-    """Đóng mọi cửa sổ GUI (tiêu đề "SteamVN") còn sót lại."""
+    """Đóng mọi cửa sổ GUI còn sót (thuộc profile guiprofile)."""
+    pids = _gui_pids()
+    if not pids:
+        return 0
     user32 = ctypes.windll.user32
-    closed = 0
-    while closed < 10:
-        hwnd = user32.FindWindowW(None, "SteamVN")
-        if not hwnd:
-            break
+    hwnds = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)
+    def _cb(hwnd, _lparam):
+        pid = ctypes.wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids and user32.IsWindowVisible(hwnd):
+            hwnds.append(hwnd)
+        return True
+
+    try:
+        user32.EnumWindows(_cb, 0)
+    except Exception:
+        return 0
+    for hwnd in hwnds:
         user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
-        closed += 1
-        time.sleep(0.3)
-    if closed:
-        log("Dong %d cua so GUI cu" % closed)
+    if hwnds:
+        log("Dong %d cua so GUI cu" % len(hwnds))
         time.sleep(1.0)  # cho Thorium kịp thoát, giải phóng profile
-    return closed
+    return len(hwnds)
 
 
 def _bring_to_front(hwnd):
@@ -431,25 +442,11 @@ def _bring_to_front(hwnd):
     user32.keybd_event(0x12, 0, 2, 0)        # Alt lên
 
 
-def focus_gui_window():
-    """Đưa cửa sổ GUI đang mở lên trước. Trả True nếu tìm thấy cửa sổ."""
-    try:
-        hwnd = ctypes.windll.user32.FindWindowW(None, "SteamVN")
-        if not hwnd:
-            return False
-        _bring_to_front(hwnd)
-        return True
-    except Exception:
-        return False
-
-
 def api_focus_gui():
     """Cửa sổ GUI còn mở -> focus; đã đóng -> mở lại. Không bao giờ mở 2 cửa sổ."""
-    if gui_window_exists():
-        focused = focus_gui_window()
-        if focused:
-            log("Focus cua so SteamVN (dang mo san)")
-        return {"ok": True, "action": "focus" if focused else "none"}
+    if focus_windows_of_pids(_gui_pids()):
+        log("Focus cua so SteamVN (dang mo san)")
+        return {"ok": True, "action": "focus"}
     launch_gui_window()
     return {"ok": True, "action": "open"}
 
