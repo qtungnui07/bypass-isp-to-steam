@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SteamVN</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%231a9fff'/%3E%3Ccircle cx='24' cy='24' r='10' fill='none' stroke='white' stroke-width='4'/%3E%3Ccircle cx='24' cy='24' r='3' fill='white'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0b0d11; --surface:#14171d; --card:#171b22; --line:rgba(255,255,255,.06);
+    --primary:#1a9fff; --primary2:#66c0f4; --on:#3ddc84; --off:#ff5f6d;
+    --text:#e8eaed; --muted:#9aa3ad; --dim:#5b6472;
+    --r-lg:26px; --r-md:20px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:'Segoe UI Variable Text','Segoe UI',Roboto,system-ui,sans-serif;
+    background:
+      radial-gradient(900px 420px at 85% -10%, rgba(26,159,255,.13), transparent 60%),
+      radial-gradient(700px 380px at -10% 110%, rgba(102,192,244,.07), transparent 60%),
+      var(--bg);
+    color:var(--text); overflow:hidden; user-select:none;
+  }
+  #app{height:100vh;display:flex;flex-direction:column}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;gap:12px;padding:18px 20px 6px}
+  .logo{width:44px;height:44px;border-radius:14px;flex:none;
+    background:linear-gradient(135deg,#1a9fff,#66c0f4);
+    display:grid;place-items:center;
+    box-shadow:0 6px 18px rgba(26,159,255,.35)}
+  .logo svg{width:26px;height:26px}
+  .titles{flex:1;min-width:0}
+  .titles h1{font-size:19px;font-weight:700;letter-spacing:.2px}
+  .titles p{font-size:11.5px;color:var(--dim);margin-top:1px}
+  .pill{display:flex;align-items:center;gap:7px;background:var(--surface);
+    border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:11.5px;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--on);
+    box-shadow:0 0 8px var(--on);transition:background .3s,box-shadow .3s}
+  body.bad .dot{background:var(--off);box-shadow:0 0 8px var(--off)}
+
+  main{flex:1;overflow-y:auto;padding:10px 20px 18px;display:flex;flex-direction:column;gap:14px}
+  main::-webkit-scrollbar{width:0}
+
+  /* ---------- cards ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg)}
+
+  /* hero */
+  .hero{padding:26px 20px 22px;display:flex;flex-direction:column;align-items:center;text-align:center;
+    animation:rise .55s cubic-bezier(.22,.8,.26,1) both}
+  .orb-wrap{position:relative;margin-bottom:16px}
+  .orb{width:104px;height:104px;border-radius:50%;
+    background:radial-gradient(circle at 32% 28%,#9ad7ff,#1a9fff 55%,#0d3a63);
+    transition:background .45s}
+  .orb::after{content:"";position:absolute;inset:-6px;border-radius:50%;
+    box-shadow:0 0 0 0 rgba(102,192,244,.45);animation:pulse 2.6s ease-out infinite;transition:animation .3s}
+  body.bad .orb{background:radial-gradient(circle at 32% 28%,#4a5160,#262b36)}
+  body.bad .orb::after{animation:none;box-shadow:none}
+  @keyframes pulse{70%,100%{box-shadow:0 0 0 30px rgba(102,192,244,0)}}
+  .hero-status{font-size:17px;font-weight:700;letter-spacing:.3px}
+  .hero-sub{font-size:12px;color:var(--muted);margin-top:3px;transition:color .3s}
+  .hero-sub b{color:var(--on);font-weight:600}
+  .hero-sub b.off{color:var(--dim)}
+  .stats{display:flex;align-items:stretch;gap:14px;margin-top:18px;width:100%}
+  .stat{flex:1;display:flex;flex-direction:column;gap:2px}
+  .stat b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+  .stat span{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.6px}
+  .sep{width:1px;background:var(--line)}
+
+  /* toggle row */
+  .toggle{padding:16px 20px;display:flex;align-items:center;gap:14px;
+    animation:rise .55s cubic-bezier(.22,.8,.26,1) .08s both}
+  .toggle .tx{flex:1}
+  .row-title{font-size:14px;font-weight:600}
+  .row-sub{font-size:11.5px;color:var(--dim);margin-top:2px}
+  .switch{width:56px;height:32px;border-radius:16px;background:#2c323d;position:relative;
+    flex:none;cursor:pointer;transition:background .3s;overflow:hidden}
+  .knob{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;
+    background:#cfd6df;box-shadow:0 2px 5px rgba(0,0,0,.45);
+    transition:transform .32s cubic-bezier(.34,1.56,.64,1),background .3s}
+  .switch.on{background:var(--on)}
+  .switch.on .knob{transform:translateX(24px);background:#0b0d11}
+
+  /* buttons */
+  .btns{display:flex;flex-direction:column;gap:10px;
+    animation:rise .55s cubic-bezier(.22,.8,.26,1) .14s both}
+  .btn{position:relative;overflow:hidden;border:none;cursor:pointer;border-radius:var(--r-md);
+    padding:15px;font-size:14.5px;font-weight:600;font-family:inherit;color:var(--text);
+    transition:transform .12s ease,filter .2s}
+  .btn:active{transform:scale(.965)}
+  .btn.primary{background:linear-gradient(135deg,#1a9fff,#66c0f4);color:#04223a;
+    box-shadow:0 8px 22px rgba(26,159,255,.3)}
+  .btn.tonal{background:#1d2f45;color:var(--primary2)}
+  .btn.ghost{background:transparent;color:var(--dim);font-weight:500;padding:11px}
+  .btn.ghost:hover{color:var(--off)}
+  .ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.25);
+    transform:scale(0);animation:rip .55s ease-out forwards;pointer-events:none}
+  @keyframes rip{to{transform:scale(2.4);opacity:0}}
+
+  /* logs */
+  .logs-card{animation:rise .55s cubic-bezier(.22,.8,.26,1) .2s both;
+    display:flex;flex-direction:column;overflow:hidden}
+  .logs-head{display:flex;justify-content:space-between;align-items:center;
+    padding:14px 18px 10px;font-size:13px;font-weight:600}
+  .live{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:500;color:var(--on);
+    letter-spacing:.8px;text-transform:uppercase}
+  .live i{width:7px;height:7px;border-radius:50%;background:var(--on);animation:blink 1.6s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .logs{height:230px;overflow-y:auto;padding:0 16px 14px;
+    font-family:'Cascadia Mono','Cascadia Code',Consolas,monospace;font-size:11.5px;line-height:1.75}
+  .logs::-webkit-scrollbar{width:5px}
+  .logs::-webkit-scrollbar-thumb{background:#2a303b;border-radius:3px}
+  .log-line{display:flex;gap:8px;animation:lin .22s ease-out}
+  @keyframes lin{from{opacity:0;transform:translateY(5px)}}
+  .log-t{color:var(--dim);flex:none}
+  .log-x{word-break:break-all;color:var(--muted)}
+  .log-x.bypass{color:#7fe0a9}
+  .log-x.err{color:#ff8089}
+  .log-x.ok{color:var(--primary2)}
+
+  .foot{text-align:center;font-size:10.5px;color:var(--dim);
+    animation:rise .55s cubic-bezier(.22,.8,.26,1) .26s both}
+
+  /* toast + overlay */
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,18px);
+    background:#232b3e;color:#e8eef7;padding:12px 20px;border-radius:14px;
+    font-size:13px;opacity:0;pointer-events:none;z-index:50;
+    box-shadow:0 10px 28px rgba(0,0,0,.5);transition:.28s cubic-bezier(.2,.8,.2,1)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .overlay{position:fixed;inset:0;background:rgba(8,10,14,.9);display:grid;place-items:center;
+    opacity:0;pointer-events:none;transition:.4s;z-index:60;text-align:center}
+  .overlay.show{opacity:1;pointer-events:auto}
+  .overlay div{font-size:15px;color:var(--muted);line-height:1.8;animation:rise .5s .1s both}
+
+  @keyframes rise{from{opacity:0;transform:translateY(16px) scale(.985)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="none" stroke="#fff" stroke-width="6"/><circle cx="24" cy="24" r="5" fill="#fff"/><circle cx="38" cy="10" r="4" fill="#fff"/></svg>
+    </div>
+    <div class="titles">
+      <h1>SteamVN</h1>
+      <p>vào Steam khi ISP chặn</p>
+    </div>
+    <div class="pill"><span class="dot"></span><span id="pillText">đang chạy</span></div>
+  </header>
+
+  <main>
+    <section class="card hero">
+      <div class="orb-wrap"><div class="orb"></div></div>
+      <div class="hero-status" id="heroStatus">BYPASS HOẠT ĐỘNG</div>
+      <div class="hero-sub" id="heroSub">Steam Web sẵn sàng · proxy hệ thống <b id="sysTag">TẮT</b></div>
+      <div class="stats">
+        <div class="stat"><b id="stConns">0</b><span>kết nối</span></div>
+        <div class="sep"></div>
+        <div class="stat"><b id="stBytes">0 B</b><span>dữ liệu</span></div>
+        <div class="sep"></div>
+        <div class="stat"><b id="stUp">0s</b><span>uptime</span></div>
+      </div>
+    </section>
+
+    <section class="card toggle">
+      <div class="tx">
+        <div class="row-title">Proxy hệ thống</div>
+        <div class="row-sub">dùng cho Steam client (store trong app Steam)</div>
+      </div>
+      <div class="switch" id="sw"><div class="knob"></div></div>
+    </section>
+
+    <div class="btns">
+      <button class="btn primary" id="btnWeb">Mở Steam Web</button>
+      <button class="btn tonal" id="btnClient">Mở Steam Client</button>
+    </div>
+
+    <section class="card logs-card">
+      <div class="logs-head"><span>Nhật ký</span><span class="live"><i></i>live</span></div>
+      <div class="logs" id="logs"></div>
+    </section>
+
+    <button class="btn ghost" id="btnExit">Thoát · tắt proxy hệ thống</button>
+    <p class="foot" id="foot">engine 127.0.0.1:8327</p>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <div class="overlay" id="overlay"><div>Đã thoát SteamVN.<br>Proxy hệ thống đã trả về như cũ.<br>Bạn có thể đóng cửa sổ này.</div></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let lastSeq = -1, exiting = false, sysOn = false, stickBottom = true;
+
+const fmtBytes = n => n < 1024 ? n + ' B'
+  : n < 1048576 ? (n/1024).toFixed(1) + ' KB'
+  : n < 1073741824 ? (n/1048576).toFixed(1) + ' MB'
+  : (n/1073741824).toFixed(2) + ' GB';
+
+const fmtUp = s => s < 60 ? s + 's'
+  : s < 3600 ? Math.floor(s/60) + 'm' + (s%60) + 's'
+  : Math.floor(s/3600) + 'h' + Math.floor((s%3600)/60) + 'm';
+
+async function jget(u){ return (await fetch(u)).json(); }
+async function jpost(u, b){
+  const r = await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(b || {})});
+  return r.json();
+}
+
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._h); toast._h = setTimeout(()=>t.classList.remove('show'), 2400);
+}
+
+function ripple(e){
+  const el = e.currentTarget, r = el.getBoundingClientRect();
+  const d = Math.max(r.width, r.height) * 1.1;
+  const s = document.createElement('span'); s.className = 'ripple';
+  s.style.width = s.style.height = d + 'px';
+  s.style.left = (e.clientX - r.left - d/2) + 'px';
+  s.style.top = (e.clientY - r.top - d/2) + 'px';
+  el.appendChild(s); setTimeout(()=>s.remove(), 600);
+}
+
+function classify(t){
+  if (/^BYPASS/i.test(t)) return 'bypass';
+  if (/loi|fail|khong|error/i.test(t)) return 'err';
+  if (/^Mo |^Da mo|ON$|san sang|khoi dong|Thoat/i.test(t)) return 'ok';
+  return '';
+}
+
+function addLines(lines){
+  const box = $('#logs');
+  for (const l of lines){
+    const div = document.createElement('div');
+    div.className = 'log-line';
+    const t = document.createElement('span'); t.className = 'log-t'; t.textContent = l.t;
+    const x = document.createElement('span'); x.className = 'log-x ' + classify(l.text);
+    x.textContent = l.text;
+    div.append(t, x); box.append(div);
+  }
+  while (box.children.length > 400) box.firstChild.remove();
+  if (stickBottom) box.scrollTop = box.scrollHeight;
+}
+
+function render(st){
+  const ok = st.ok !== false && st.engine !== false;
+  document.body.classList.toggle('bad', !ok);
+  $('#pillText').textContent = ok ? 'đang chạy' : 'mất kết nối';
+  $('#heroStatus').textContent = ok ? 'BYPASS HOẠT ĐỘNG' : 'KHÔNG KẾT NỐI';
+  sysOn = !!st.sysproxy;
+  $('#sw').classList.toggle('on', sysOn);
+  const tag = $('#sysTag'); tag.textContent = sysOn ? 'BẬT' : 'TẮT';
+  tag.classList.toggle('off', !sysOn);
+  $('#stConns').textContent = st.conns;
+  $('#stBytes').textContent = fmtBytes(st.bytes);
+  $('#stUp').textContent = fmtUp(st.uptime);
+  $('#foot').textContent = 'engine 127.0.0.1:' + st.port + ' · chia gói ' + st.frag_ms + ' ms';
+}
+
+async function poll(){
+  if (exiting) return;
+  try{
+    render(await jget('/api/status'));
+    const lg = await jget('/api/logs?after=' + lastSeq);
+    if (lg.lines && lg.lines.length){ lastSeq = lg.last; addLines(lg.lines); }
+  }catch(e){
+    document.body.classList.add('bad');
+    $('#pillText').textContent = 'mất kết nối';
+    $('#heroStatus').textContent = 'KHÔNG KẾT NỐI';
+  }
+}
+
+$('#sw').addEventListener('click', async e => {
+  if (exiting) return;
+  ripple(e);
+  const next = !sysOn;
+  $('#sw').classList.toggle('on', next);   // hiệu ứng spring ngay lập tức
+  try{
+    const r = await jpost('/api/sysproxy', {on: next});
+    sysOn = r.sysproxy;
+    $('#sw').classList.toggle('on', sysOn);
+    const tag = $('#sysTag'); tag.textContent = sysOn ? 'BẬT' : 'TẮT';
+    tag.classList.toggle('off', !sysOn);
+    toast(sysOn ? 'Đã bật proxy hệ thống — dùng Steam client' : 'Đã tắt proxy hệ thống');
+  }catch(e2){ toast('Lỗi — thử lại'); poll(); }
+});
+
+$('#btnWeb').addEventListener('click', async e => {
+  if (exiting) return; ripple(e);
+  await jpost('/api/steam', {mode:'web'});
+  toast('Đang mở Steam Web…');
+});
+
+$('#btnClient').addEventListener('click', async e => {
+  if (exiting) return; ripple(e);
+  await jpost('/api/steam', {mode:'client'});
+  toast('Đã bật proxy cho Steam client');
+});
+
+$('#btnExit').addEventListener('click', async e => {
+  if (exiting) return; ripple(e);
+  exiting = true;
+  try{ await jpost('/api/exit', {}); }catch(e2){}
+  $('#overlay').classList.add('show');
+});
+
+$('#logs').addEventListener('scroll', () => {
+  const b = $('#logs');
+  stickBottom = (b.scrollTop + b.clientHeight) >= (b.scrollHeight - 30);
+});
+
+document.querySelectorAll('.btn, .switch').forEach(el => {
+  el.addEventListener('pointerdown', ripple);
+});
+
+poll();
+setInterval(poll, 1200);
+</script>
+</body>
+</html>

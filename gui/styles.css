@@ -1,0 +1,840 @@
+/* ==========================================================================
+   SteamVN — Material You (Android 17 Expressive Dark) Desktop UI
+   2-Column Split Layout for PC Apps (Electron / Tauri / WebView2 / PyWebView)
+   ========================================================================== */
+
+:root {
+  /* Material You Dynamic Tonal Surfaces (Blue Seed) */
+  --md-surface-bg: #0f1620;
+  --md-surface-bg-deep: #0b111a;
+  --md-surface-titlebar: #131b26;
+  --md-surface-container: rgba(28, 39, 53, 0.72);
+  --md-surface-container-solid: #192432;
+  --md-surface-container-high: #202e40;
+  --md-surface-hover: #26374c;
+
+  /* Outlines */
+  --md-outline-subtle: rgba(154, 185, 220, 0.14);
+  --md-outline-strong: rgba(154, 185, 220, 0.26);
+
+  /* Accents */
+  --md-primary: #4ab7ff;
+  --md-primary-light: #71ceff;
+  --md-primary-dark: #218ef2;
+  --md-on-primary: #061b2c;
+
+  --md-secondary-container: #22364d;
+  --md-secondary-container-hover: #2a425e;
+  --md-on-secondary-container: #8dcaff;
+
+  --md-success: #38d685;
+  --md-success-bg: rgba(34, 165, 100, 0.18);
+  --md-success-border: rgba(56, 214, 133, 0.32);
+
+  --md-warning: #f5b841;
+  --md-danger: #ff6b72;
+  --md-danger-bg: rgba(255, 107, 114, 0.16);
+
+  /* Text */
+  --md-text-primary: #eef4fb;
+  --md-text-secondary: #8ea1b7;
+  --md-text-muted: #67798e;
+
+  /* Shape Tokens */
+  --radius-window: 16px;
+  --radius-card-lg: 24px;
+  --radius-card-md: 20px;
+  --radius-pill: 9999px;
+
+  /* Typography */
+  --font-sans: 'Be Vietnam Pro', 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html,
+body {
+  height: 100%;
+  width: 100%;
+  background: radial-gradient(circle at 22% 18%, #16263a 0%, #0b1119 65%);
+  color: var(--md-text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* For standalone browser preview, center window neatly; in Electron/Tauri remove body padding */
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.app-window {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(155deg, #131d2b 0%, #0f1621 52%, #111b27 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Optional subtle desktop glow behind hero orb */
+.app-window::before {
+  content: '';
+  position: absolute;
+  top: 120px;
+  left: 14%;
+  width: 340px;
+  height: 340px;
+  background: radial-gradient(circle, rgba(66, 175, 255, 0.12) 0%, transparent 70%);
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.app-window[data-state="stopped"]::before {
+  opacity: 0.15;
+}
+
+/* ==========================================================================
+   Custom Titlebar
+   ========================================================================== */
+.titlebar {
+  height: 38px;
+  padding: 0 8px 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(15, 22, 32, 0.72);
+  border-bottom: 1px solid rgba(154, 185, 220, 0.08);
+  -webkit-app-region: drag;
+  flex-shrink: 0;
+}
+
+.titlebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.titlebar-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+}
+
+.titlebar-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--md-text-primary);
+  opacity: 0.9;
+}
+
+.window-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+
+.win-btn {
+  width: 36px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--md-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.win-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.win-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--md-text-primary);
+}
+
+.win-btn-close:hover {
+  background: #e5484d;
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   Header
+   ========================================================================== */
+.app-header {
+  padding: 18px 28px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(154, 185, 220, 0.1);
+  flex-shrink: 0;
+}
+
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.app-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgba(34, 142, 242, 0.32);
+  flex-shrink: 0;
+}
+
+.app-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.brand-text h1 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.brand-text p {
+  font-size: 13px;
+  color: var(--md-text-secondary);
+  margin-top: 2px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 15px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--md-success-bg);
+  border: 1px solid var(--md-success-border);
+  color: var(--md-success);
+  transition: all 0.25s ease;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+  animation: pulseDot 2s infinite;
+}
+
+.app-window[data-state="stopped"] .status-pill {
+  background: rgba(142, 161, 183, 0.14);
+  border-color: rgba(142, 161, 183, 0.25);
+  color: var(--md-text-secondary);
+}
+
+.app-window[data-state="stopped"] .status-dot {
+  animation: none;
+  box-shadow: none;
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.85); }
+}
+
+/* ==========================================================================
+   Main 2-Column Workspace
+   ========================================================================== */
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(360px, 46%) minmax(400px, 54%);
+  gap: 0;
+}
+
+.panel-left {
+  padding: 22px 24px 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-right: 1px solid rgba(154, 185, 220, 0.1);
+  min-height: 0;
+}
+
+.panel-right {
+  padding: 22px 28px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+/* Base Material You Tonal Card */
+.card {
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-subtle);
+  border-radius: var(--radius-card-lg);
+  backdrop-filter: blur(12px);
+}
+
+/* ==========================================================================
+   Left Panel — Hero Status Orb Card
+   ========================================================================== */
+.hero-card {
+  padding: 26px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: radial-gradient(circle at 50% 30%, rgba(56, 152, 236, 0.12) 0%, rgba(24, 34, 48, 0.8) 72%);
+  transition: border-color 0.25s ease;
+}
+
+.orb-trigger {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  outline: none;
+}
+
+.orb-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(74, 183, 255, 0.22) 0%, rgba(74, 183, 255, 0.04) 68%, transparent 72%);
+  border: 1px solid rgba(113, 206, 255, 0.22);
+  box-shadow: 0 0 36px rgba(48, 156, 245, 0.28);
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.28s ease;
+}
+
+.orb-core {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #89dcff 0%, #3aaaf8 45%, #126cc9 100%);
+  box-shadow:
+    inset 0 2px 10px rgba(255, 255, 255, 0.45),
+    0 12px 28px rgba(20, 122, 224, 0.45);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.3s ease, background 0.3s ease;
+}
+
+.orb-trigger:hover .orb-core {
+  transform: scale(1.04);
+}
+
+.orb-trigger:active .orb-core {
+  transform: scale(0.95);
+}
+
+.app-window[data-state="stopped"] .orb-core {
+  background: radial-gradient(circle at 35% 28%, #5a6c82 0%, #374659 52%, #232e3d 100%);
+  box-shadow: inset 0 2px 8px rgba(255, 255, 255, 0.14), 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.app-window[data-state="stopped"] .orb-ring {
+  border-color: rgba(142, 161, 183, 0.16);
+  box-shadow: none;
+}
+
+.hero-title {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--md-text-primary);
+  margin-bottom: 8px;
+}
+
+.hero-subtitle {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12.8px;
+  color: var(--md-text-secondary);
+}
+
+.check-badge {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+  color: var(--md-text-primary);
+}
+
+.sep {
+  opacity: 0.55;
+}
+
+.accent-green {
+  color: var(--md-success);
+  font-weight: 700;
+}
+
+.accent-muted {
+  color: var(--md-text-muted);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   Left Panel — Proxy Toggle Card (Material 3 Switch)
+   ========================================================================== */
+.proxy-card {
+  padding: 16px 20px;
+  border-radius: var(--radius-card-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.card-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--md-text-primary);
+}
+
+.card-desc {
+  font-size: 12.2px;
+  color: var(--md-text-secondary);
+  margin-top: 3px;
+}
+
+.m3-switch {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.m3-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.m3-track {
+  width: 56px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: #273547;
+  border: 2px solid #596d85;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  transition: background 0.22s ease, border-color 0.22s ease;
+}
+
+.m3-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #9fb2c8;
+  color: #1a2636;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateX(1px);
+  transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1), background 0.22s ease, width 0.2s ease, height 0.2s ease;
+}
+
+.m3-thumb svg {
+  width: 13px;
+  height: 13px;
+}
+
+.m3-thumb .icon-check {
+  display: none;
+}
+
+.m3-switch input:checked + .m3-track {
+  background: linear-gradient(90deg, #56d7f5 0%, #58bfff 100%);
+  border-color: transparent;
+}
+
+.m3-switch input:checked + .m3-track .m3-thumb {
+  width: 26px;
+  height: 26px;
+  background: #0d2a3d;
+  color: #79e5ff;
+  transform: translateX(24px);
+}
+
+.m3-switch input:checked + .m3-track .icon-check {
+  display: block;
+}
+
+.m3-switch input:checked + .m3-track .icon-off {
+  display: none;
+}
+
+/* ==========================================================================
+   Left Panel — Pill Action Buttons & Footer
+   ========================================================================== */
+.action-group {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.btn {
+  width: 100%;
+  height: 48px;
+  border: none;
+  border-radius: var(--radius-pill);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.btn:active {
+  transform: scale(0.985);
+}
+
+.btn-icon {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+
+.btn-primary {
+  background: linear-gradient(90deg, #32a8f7 0%, #57c3ff 100%);
+  color: var(--md-on-primary);
+  box-shadow: 0 8px 22px rgba(45, 161, 245, 0.25);
+}
+
+.btn-primary:hover {
+  filter: brightness(1.07);
+  box-shadow: 0 10px 26px rgba(45, 161, 245, 0.36);
+}
+
+.btn-tonal {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  border: 1px solid rgba(113, 206, 255, 0.12);
+}
+
+.btn-tonal:hover {
+  background: var(--md-secondary-container-hover);
+}
+
+.panel-footer {
+  margin-top: auto;
+  padding-top: 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-link {
+  background: transparent;
+  border: none;
+  color: var(--md-text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 8px;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.btn-link:hover {
+  color: var(--md-danger);
+  background: var(--md-danger-bg);
+}
+
+.engine-meta {
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+  color: var(--md-text-muted);
+}
+
+/* ==========================================================================
+   Right Panel — Stat Cards
+   ========================================================================== */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.stat-card {
+  padding: 18px 12px 16px;
+  border-radius: var(--radius-card-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.stat-card:hover {
+  border-color: var(--md-outline-strong);
+  transform: translateY(-1px);
+}
+
+.stat-icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(82, 184, 255, 0.13);
+  color: #67c9ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.stat-icon-box svg {
+  width: 20px;
+  height: 20px;
+}
+
+.stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--md-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--md-text-secondary);
+  margin-top: 4px;
+}
+
+/* ==========================================================================
+   Right Panel — Traffic Sparkline
+   ========================================================================== */
+.chart-wrap {
+  height: 92px;
+  width: 100%;
+  flex-shrink: 0;
+  position: relative;
+}
+
+#trafficChart {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ==========================================================================
+   Right Panel — Live Logs Card
+   ========================================================================== */
+.logs-card {
+  flex: 1;
+  min-height: 160px;
+  border-radius: var(--radius-card-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.logs-header {
+  padding: 14px 18px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(154, 185, 220, 0.1);
+  flex-shrink: 0;
+}
+
+.logs-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--md-text-primary);
+}
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: var(--md-success-bg);
+  border: 1px solid var(--md-success-border);
+  color: var(--md-success);
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulseDot 1.6s infinite;
+}
+
+.app-window[data-state="stopped"] .live-pill {
+  background: rgba(142, 161, 183, 0.14);
+  border-color: rgba(142, 161, 183, 0.25);
+  color: var(--md-text-secondary);
+}
+
+.app-window[data-state="stopped"] .live-dot {
+  animation: none;
+}
+
+.logs-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  user-select: text;
+}
+
+.log-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.log-time {
+  color: var(--md-text-muted);
+  flex-shrink: 0;
+}
+
+.log-badge {
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.log-badge-bypass {
+  background: rgba(56, 214, 133, 0.16);
+  color: #4ce295;
+}
+
+.log-badge-info {
+  background: rgba(74, 183, 255, 0.16);
+  color: #6bc7ff;
+}
+
+.log-badge-warn {
+  background: rgba(245, 184, 65, 0.16);
+  color: #f7c35c;
+}
+
+.log-badge-error {
+  background: rgba(255, 107, 114, 0.18);
+  color: #ff8288;
+}
+
+.log-message {
+  color: #d3e1f1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Custom Scrollbar */
+.logs-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.logs-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.logs-list::-webkit-scrollbar-thumb {
+  background: rgba(154, 185, 220, 0.2);
+  border-radius: 999px;
+}
+
+.logs-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(154, 185, 220, 0.35);
+}
+
+/* ==========================================================================
+   Responsive Fallback for Narrow Desktop Windows
+   ========================================================================== */
+@media (max-width: 820px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .panel-left {
+    border-right: none;
+    border-bottom: 1px solid rgba(154, 185, 220, 0.1);
+  }
+}
+
+/* ==========================================================================
+   SteamVN Adaptation — chạy trong cửa sổ Thorium --app (có titlebar native)
+   ========================================================================== */
+
+/* Cửa sổ đã có nút thu nhỏ/phóng to/đóng native -> ẩn nút custom tránh trùng */
+.window-controls {
+  display: none;
+}
+
+/* Brand chỉ nằm ở tiêu đề cửa sổ native; trong app chỉ còn logo + mô tả */
+.brand-sub {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: var(--md-text-primary) !important;
+  margin-top: 0 !important;
+}
+
+/* Nút "Thoát · tắt proxy hệ thống" khi bị disable */
+.btn-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn-link:disabled:hover {
+  color: var(--md-text-secondary);
+  background: transparent;
+}
+

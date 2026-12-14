@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SteamVN</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%231a9fff'/%3E%3Ccircle cx='24' cy='24' r='11' fill='none' stroke='white' stroke-width='3.4'/%3E%3Ccircle cx='24' cy='24' r='4' fill='white'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-window" id="appWindow" data-state="running">
+
+    <!-- Main 2-Column Split Workspace -->
+    <main class="workspace">
+      <!-- LEFT COLUMN: Primary Controls -->
+      <section class="panel-left" aria-label="Điều khiển chính">
+        <!-- Hero Bypass Status & Toggle Card -->
+        <div class="card hero-card">
+          <button
+            type="button"
+            class="orb-trigger"
+            id="btnToggleBypass"
+            aria-pressed="true"
+            title="Nhấn để bật / tắt Bypass"
+          >
+            <span class="orb-ring"></span>
+            <span class="orb-core"></span>
+          </button>
+
+          <h2 class="hero-title" id="heroTitle">BYPASS HOẠT ĐỘNG</h2>
+          <p class="hero-subtitle" id="heroSubtitle">
+            <span class="check-badge" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none">
+                <circle cx="8" cy="8" r="7" fill="currentColor" opacity="0.22"/>
+                <path d="M5 8.2l2 2 4-4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span id="steamWebStatus">Steam Web sẵn sàng</span>
+            <span class="sep">·</span>
+            <span>proxy hệ thống <strong id="proxyStateLabel" class="accent-green">BẬT</strong></span>
+          </p>
+        </div>
+
+        <!-- System Proxy Toggle Card (Material You Expressive Switch) -->
+        <div class="card proxy-card">
+          <div class="proxy-info">
+            <div class="card-title">Proxy hệ thống</div>
+            <div class="card-desc">dùng cho Steam client (store trong app Steam)</div>
+          </div>
+
+          <label class="m3-switch" aria-label="Bật hoặc tắt Proxy hệ thống">
+            <input type="checkbox" id="toggleProxy" checked />
+            <span class="m3-track">
+              <span class="m3-thumb">
+                <svg class="icon-check" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M3.5 8.5l3 3 6-6.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <svg class="icon-off" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <!-- Quick Launch Buttons -->
+        <div class="action-group">
+          <button type="button" class="btn btn-primary" id="btnOpenSteamWeb">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+              <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18" stroke="currentColor" stroke-width="1.8"/>
+            </svg>
+            <span>Mở Steam Web</span>
+          </button>
+
+          <button type="button" class="btn btn-tonal" id="btnOpenSteamClient">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2a10 10 0 0 0-9.95 9.04l5.36 2.21a2.84 2.84 0 0 1 1.61-.5l2.4-3.48v-.05a3.78 3.78 0 1 1 3.78 3.78h-.09l-3.43 2.45a2.85 2.85 0 0 1-5.65.58L2.28 14.5A10 10 0 1 0 12 2zm-3.2 14.95l-1.22-.5a2.13 2.13 0 1 0 1.07-2.85l1.26.52a1.57 1.57 0 1 1-1.11 2.83zm8.9-7.73a2.52 2.52 0 1 0-5.04 0 2.52 2.52 0 0 0 5.04 0zm-4.4 0a1.88 1.88 0 1 1 3.76 0 1.88 1.88 0 0 1-3.76 0z"/>
+            </svg>
+            <span>Mở Steam Client</span>
+          </button>
+        </div>
+
+        <!-- Footer Info & Safe Exit -->
+        <footer class="panel-footer">
+          <button type="button" class="btn-link" id="btnQuitAndDisableProxy">
+            Thoát · tắt proxy hệ thống
+          </button>
+        </footer>
+      </section>
+
+      <!-- RIGHT COLUMN: Telemetry, Traffic Graph & Live Logs -->
+      <section class="panel-right" aria-label="Thống kê và nhật ký">
+        <!-- 3 Stat Cards -->
+        <div class="stats-grid">
+          <article class="card stat-card">
+            <div class="stat-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <circle cx="7" cy="7" r="2.2" stroke="currentColor" stroke-width="1.8"/>
+                <circle cx="17" cy="7" r="2.2" stroke="currentColor" stroke-width="1.8"/>
+                <circle cx="7" cy="17" r="2.2" stroke="currentColor" stroke-width="1.8"/>
+                <circle cx="17" cy="17" r="2.2" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M8.7 8.7l6.6 6.6M15.3 8.7l-6.6 6.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="stat-value" id="statConnections">61</div>
+            <div class="stat-label">KẾT NỐI</div>
+          </article>
+
+          <article class="card stat-card">
+            <div class="stat-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 18.5h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="stat-value" id="statData">32.3 MB</div>
+            <div class="stat-label">DỮ LIỆU</div>
+          </article>
+
+          <article class="card stat-card">
+            <div class="stat-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="13.5" r="7" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M12 13.5V10M9.5 3.5h5M12 3.5v2.5M17.2 8.2l1.3-1.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="stat-value" id="statUptime">39s</div>
+            <div class="stat-label">UPTIME</div>
+          </article>
+        </div>
+
+        <!-- Realtime Traffic Sparkline -->
+        <div class="chart-wrap" aria-label="Biểu đồ lưu lượng thời gian thực">
+          <canvas id="trafficChart"></canvas>
+        </div>
+
+        <!-- Live Logs Card -->
+        <div class="card logs-card">
+          <div class="logs-header">
+            <h3 class="logs-title">Nhật ký</h3>
+            <span class="live-pill" id="liveBadge">
+              <span class="live-dot"></span>
+              LIVE
+            </span>
+          </div>
+
+          <div class="logs-list" id="logsList" role="log" aria-live="polite">
+            <!-- Populated by app.js -->
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
