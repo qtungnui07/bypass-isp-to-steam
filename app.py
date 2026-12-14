@@ -138,31 +138,42 @@ def _doh_resolve(host, port):
     raise OSError("DoH khong phan giai duoc %s" % host)
 
 
+def _system_resolve(host, port):
+    infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+    if not infos:
+        raise OSError("khong phan giai duoc dia chi")
+    v4 = [i for i in infos if i[0] == socket.AF_INET]
+    info = v4[0] if v4 else infos[0]
+    if _is_loopback_ip(info[4][0]):
+        raise OSError("DNS he thong tra loopback (bi poison)")
+    return info[0], info[4]
+
+
 def resolve(host, port):
-    """Phân giải tên miền, chống DNS bị nhà mạng đầu độc:
-    nếu DNS hệ thống trả về địa chỉ loopback (127.x / ::1) hoặc lỗi,
-    tự chuyển sang DNS-over-HTTPS (Cloudflare/Google)."""
+    """Phan giai ten mien chong DNS dau doc. Domain Steam (can bypass) uu
+    tien DoH vi DNS he thong cua ISP vua poison vua chap chon; neu moi
+    nguon deu loi thi dung IP da cache truoc do (du het han)."""
     now = time.time()
     with _doh_lock:
         ent = _doh_cache.get(host)
         if ent and ent[0] > now:
             ip = ent[1]
-            family = socket.AF_INET6 if ":" in ip else socket.AF_INET
-            return family, (ip, port)
-    try:
-        infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
-        if infos:
-            v4 = [i for i in infos if i[0] == socket.AF_INET]
-            info = v4[0] if v4 else infos[0]
-            if not _is_loopback_ip(info[4][0]):
-                return info[0], info[4]
-    except OSError:
-        pass
-    family, addr = _doh_resolve(host, port)
+            return (socket.AF_INET6 if ":" in ip else socket.AF_INET), (ip, port)
+    order = (_doh_resolve, _system_resolve) if needs_frag(host) else (_system_resolve, _doh_resolve)
+    for fn in order:
+        try:
+            family, addr = fn(host, port)
+            with _doh_lock:
+                _doh_cache[host] = (now + 300.0, addr[0])
+            return family, addr
+        except Exception:
+            continue
     with _doh_lock:
-        _doh_cache[host] = (now + 300.0, addr[0])
-    return family, addr
-
+        ent = _doh_cache.get(host)
+    if ent:
+        ip = ent[1]
+        return (socket.AF_INET6 if ":" in ip else socket.AF_INET), (ip, port)
+    raise OSError("khong phan giai duoc %s" % host)
 
 def recv_first_record(sock, prelude=b""):
     buf = prelude
