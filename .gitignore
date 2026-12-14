@@ -1,0 +1,21 @@
+# ---- Runtime artifacts ----
+*.log
+*.pid
+watcher_state.txt
+
+# ---- Copied Python interpreter (optional, machine-local) ----
+# SteamVN.exe is a renamed copy of pythonw.exe so the app shows up
+# under its own name in Task Manager. Bats fall back to pythonw.exe.
+SteamVN.exe
+
+# ---- Local scratch / third-party handoff ----
+_ui_package/
+analyze_img.ps1
+
+# ---- Python ----
+__pycache__/
+*.pyc
+
+# ---- Windows ----
+Thumbs.db
+Desktop.ini
