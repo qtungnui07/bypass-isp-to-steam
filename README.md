@@ -122,6 +122,16 @@ duplicated. Logs, a traffic chart and connection stats are polled from the contr
 The app runs as `SteamVN.exe` in Task Manager. Optionally copy `pythonw.exe` from the
 Python installation next to `app.py` and name it `SteamVN.exe`; the bat files pick it up.
 
+The system-proxy switch installs a PAC script served by the engine (`/proxy.pac` on port
+8327): only Steam domains are routed through the local proxy, everything else goes
+direct, so normal browsing speed is unaffected.
+
+On every start the app registers a per-user logon entry ("SteamVN proxy cleanup"). At
+Windows sign-in, if the proxy still points at the local engine but the engine is not
+running, the proxy is disabled automatically. This covers the "no internet after reboot"
+case when the proxy was left on and the app was not started. `Stop.bat` removes both the
+proxy setting and that logon entry.
+
 ## Configuration
 
 - `FRAG_DELAY` (constant in `app.py`/`steam_proxy.py`, or the `STEAMVN_FRAG_DELAY` env
@@ -130,14 +140,23 @@ Python installation next to `app.py` and name it `SteamVN.exe`; the bat files pi
 - `FRAG_SUFFIXES`: the domain list that gets the split treatment. Covers the Steam estate
   and can be adapted to other services.
 - DNS must resolve Steam domains correctly (any public resolver such as 1.1.1.1 works).
+  If the system DNS returns loopback addresses (127.x / ::1), a sign of the ISP poisoning
+  answers, the engine falls back to DNS-over-HTTPS automatically. Note that some ISPs
+  also hijack plain UDP/53 queries to public resolvers, which only DoH avoids.
+- Some ISPs intermittently drop TCP SYN packets to specific Steam edge IPs. The proxy
+  retries connects a few times (5 s timeout each) before failing, and the browser retries
+  on reload.
 
 ## Troubleshooting
 
 - Store inside the Steam client does not load after enabling the switch: fully restart
   the Steam client so `steamwebhelper` re-reads the proxy config.
+- Slow browsing or some sites failing while the switch is on: old builds used a static
+  proxy for all traffic. Run `Stop.bat`, then enable the switch again to migrate to the
+  PAC setup (Steam-only routing).
 - Other browsers lose internet: the system proxy was left on while the engine was stopped.
   Run `Stop.bat`. The GUI reverts the system proxy when the engine is toggled off or the
-  app exits.
+  app exits, and the logon cleanup covers the reboot case.
 - Blocked again: raise `FRAG_DELAY` to 350 ms as above.
 
 ## Notes

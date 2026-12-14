@@ -13,11 +13,14 @@ mua hàng đều bình thường.
 
 Chỉ stdlib Python, không cần admin, không driver, không đổi DNS hệ thống.
 """
+import json
 import os
 import socket
 import sys
 import threading
 import time
+import urllib.parse
+import urllib.request
 
 LISTEN_HOST = "127.0.0.1"
 LISTEN_PORT = 8327
@@ -34,6 +37,19 @@ FRAG_SUFFIXES = (
     "steamcontent.com",
     "akamaized.net",
 )
+
+# PAC: chỉ domain Steam đi qua proxy local; mọi traffic khác DIRECT.
+PAC_TEXT = """function FindProxyForURL(url, host) {
+    host = host.toLowerCase();
+    var domains = [%s];
+    for (var i = 0; i < domains.length; i++) {
+        var d = domains[i];
+        if (host === d || host.slice(-(d.length + 1)) === "." + d)
+            return "PROXY 127.0.0.1:%d";
+    }
+    return "DIRECT";
+}
+""" % (", ".join('"%s"' % s for s in FRAG_SUFFIXES), LISTEN_PORT)
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 LOG_PATH = os.path.join(APP_DIR, "proxy.log")
@@ -61,15 +77,68 @@ def needs_frag(host):
     return any(h == s or h.endswith("." + s) for s in FRAG_SUFFIXES)
 
 
+_doh_cache = {}
+_doh_lock = threading.Lock()
+_DOH_ENDPOINTS = ("https://cloudflare-dns.com/dns-query",
+                  "https://dns.google/resolve")
+
+
+def _is_loopback_ip(ip):
+    return ip.startswith("127.") or ip in ("::1", "0.0.0.0", "::")
+
+
+def _doh_query(host, rtype):
+    q = urllib.parse.urlencode({"name": host, "type": rtype})
+    want = 1 if rtype == "A" else 28
+    for base in _DOH_ENDPOINTS:
+        try:
+            req = urllib.request.Request(
+                base + "?" + q, headers={"accept": "application/dns-json"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                data = json.loads(r.read().decode())
+            ips = [a["data"] for a in data.get("Answer", [])
+                   if a.get("type") == want]
+            if ips:
+                return ips
+        except Exception:
+            continue
+    return []
+
+
+def _doh_resolve(host, port):
+    ips = _doh_query(host, "A")
+    if ips:
+        return socket.AF_INET, (ips[0], port)
+    ips = _doh_query(host, "AAAA")
+    if ips:
+        return socket.AF_INET6, (ips[0], port)
+    raise OSError("DoH khong phan giai duoc %s" % host)
+
+
 def resolve(host, port):
-    """Trả về (family, sockaddr). Ưu tiên IPv4 (đường đã test bypass DPI),
-    fallback IPv6 cho các domain chỉ có AAAA record."""
-    infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
-    if not infos:
-        raise OSError("khong phan giai duoc dia chi")
-    v4 = [i for i in infos if i[0] == socket.AF_INET]
-    info = v4[0] if v4 else infos[0]
-    return info[0], info[4]
+    """Phân giải tên miền, chống DNS bị nhà mạng đầu độc:
+    nếu DNS hệ thống trả về địa chỉ loopback (127.x / ::1) hoặc lỗi,
+    tự chuyển sang DNS-over-HTTPS (Cloudflare/Google)."""
+    now = time.time()
+    with _doh_lock:
+        ent = _doh_cache.get(host)
+        if ent and ent[0] > now:
+            ip = ent[1]
+            family = socket.AF_INET6 if ":" in ip else socket.AF_INET
+            return family, (ip, port)
+    try:
+        infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+        if infos:
+            v4 = [i for i in infos if i[0] == socket.AF_INET]
+            info = v4[0] if v4 else infos[0]
+            if not _is_loopback_ip(info[4][0]):
+                return info[0], info[4]
+    except OSError:
+        pass
+    family, addr = _doh_resolve(host, port)
+    with _doh_lock:
+        _doh_cache[host] = (now + 300.0, addr[0])
+    return family, addr
 
 
 def recv_first_record(sock, prelude=b""):
@@ -120,12 +189,28 @@ def handle_connect(client, host, port, initial=b""):
             log("DNS loi %s: %r" % (host, e))
             client.sendall(b"HTTP/1.1 502 DNS failed\r\nContent-Length: 0\r\n\r\n")
             return
-        try:
-            up = socket.socket(family, socket.SOCK_STREAM)
-            up.settimeout(15)
-            up.connect(addr)
-        except Exception as e:
-            log("Ket noi loi %s (%s): %r" % (host, addr[0], e))
+        # Edge Steam chập chờn ở tầng IP (gói bị drop ngẫu nhiên) ->
+        # thử lại vài lần với timeout ngắn thay vì bỏ cuộc ngay.
+        up = None
+        last_err = None
+        for _attempt in range(4):
+            sock = None
+            try:
+                sock = socket.socket(family, socket.SOCK_STREAM)
+                sock.settimeout(5)
+                sock.connect(addr)
+                up = sock
+                break
+            except Exception as e:
+                last_err = e
+                if sock is not None:
+                    try:
+                        sock.close()
+                    except OSError:
+                        pass
+                time.sleep(0.3)
+        if up is None:
+            log("Ket noi loi %s (%s): %r" % (host, addr[0], last_err))
             client.sendall(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
             return
         up.settimeout(None)
@@ -228,6 +313,14 @@ def handle(conn):
             conn.settimeout(None)
         except OSError:
             pass
+    if "/proxy.pac" in target:
+        # WinINET/Chromium tải PAC để biết domain nào đi qua proxy.
+        body = PAC_TEXT.encode()
+        conn.sendall(b"HTTP/1.1 200 OK\r\n"
+                     b"Content-Type: application/x-ns-proxy-autoconfig\r\n"
+                     b"Content-Length: " + str(len(body)).encode()
+                     + b"\r\nConnection: close\r\n\r\n" + body)
+        return
     if method == "CONNECT":
         host, _, ports = target.rpartition(":")
         try:

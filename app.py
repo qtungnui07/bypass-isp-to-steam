@@ -25,6 +25,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 import winreg
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -99,13 +100,68 @@ def needs_frag(host):
     return any(h == s or h.endswith("." + s) for s in FRAG_SUFFIXES)
 
 
+_doh_cache = {}
+_doh_lock = threading.Lock()
+_DOH_ENDPOINTS = ("https://cloudflare-dns.com/dns-query",
+                  "https://dns.google/resolve")
+
+
+def _is_loopback_ip(ip):
+    return ip.startswith("127.") or ip in ("::1", "0.0.0.0", "::")
+
+
+def _doh_query(host, rtype):
+    q = urllib.parse.urlencode({"name": host, "type": rtype})
+    want = 1 if rtype == "A" else 28
+    for base in _DOH_ENDPOINTS:
+        try:
+            req = urllib.request.Request(
+                base + "?" + q, headers={"accept": "application/dns-json"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                data = json.loads(r.read().decode())
+            ips = [a["data"] for a in data.get("Answer", [])
+                   if a.get("type") == want]
+            if ips:
+                return ips
+        except Exception:
+            continue
+    return []
+
+
+def _doh_resolve(host, port):
+    ips = _doh_query(host, "A")
+    if ips:
+        return socket.AF_INET, (ips[0], port)
+    ips = _doh_query(host, "AAAA")
+    if ips:
+        return socket.AF_INET6, (ips[0], port)
+    raise OSError("DoH khong phan giai duoc %s" % host)
+
+
 def resolve(host, port):
-    infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
-    if not infos:
-        raise OSError("khong phan giai duoc dia chi")
-    v4 = [i for i in infos if i[0] == socket.AF_INET]
-    info = v4[0] if v4 else infos[0]
-    return info[0], info[4]
+    """Phân giải tên miền, chống DNS bị nhà mạng đầu độc:
+    nếu DNS hệ thống trả về địa chỉ loopback (127.x / ::1) hoặc lỗi,
+    tự chuyển sang DNS-over-HTTPS (Cloudflare/Google)."""
+    now = time.time()
+    with _doh_lock:
+        ent = _doh_cache.get(host)
+        if ent and ent[0] > now:
+            ip = ent[1]
+            family = socket.AF_INET6 if ":" in ip else socket.AF_INET
+            return family, (ip, port)
+    try:
+        infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+        if infos:
+            v4 = [i for i in infos if i[0] == socket.AF_INET]
+            info = v4[0] if v4 else infos[0]
+            if not _is_loopback_ip(info[4][0]):
+                return info[0], info[4]
+    except OSError:
+        pass
+    family, addr = _doh_resolve(host, port)
+    with _doh_lock:
+        _doh_cache[host] = (now + 300.0, addr[0])
+    return family, addr
 
 
 def recv_first_record(sock, prelude=b""):
@@ -156,12 +212,28 @@ def handle_connect(client, host, port, initial=b""):
             log("DNS loi %s: %r" % (host, e))
             client.sendall(b"HTTP/1.1 502 DNS failed\r\nContent-Length: 0\r\n\r\n")
             return
-        try:
-            up = socket.socket(family, socket.SOCK_STREAM)
-            up.settimeout(15)
-            up.connect(addr)
-        except Exception as e:
-            log("Ket noi loi %s (%s): %r" % (host, addr[0], e))
+        # Edge Steam chập chờn ở tầng IP (gói bị drop ngẫu nhiên) ->
+        # thử lại vài lần với timeout ngắn thay vì bỏ cuộc ngay.
+        up = None
+        last_err = None
+        for _attempt in range(4):
+            sock = None
+            try:
+                sock = socket.socket(family, socket.SOCK_STREAM)
+                sock.settimeout(5)
+                sock.connect(addr)
+                up = sock
+                break
+            except Exception as e:
+                last_err = e
+                if sock is not None:
+                    try:
+                        sock.close()
+                    except OSError:
+                        pass
+                time.sleep(0.3)
+        if up is None:
+            log("Ket noi loi %s (%s): %r" % (host, addr[0], last_err))
             client.sendall(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
             return
         up.settimeout(None)
@@ -221,6 +293,14 @@ def handle(conn):
             conn.settimeout(None)
         except OSError:
             pass
+    if "/proxy.pac" in target:
+        # WinINET/Chromium tải PAC để biết domain nào đi qua proxy.
+        body = PAC_TEXT.encode()
+        conn.sendall(b"HTTP/1.1 200 OK\r\n"
+                     b"Content-Type: application/x-ns-proxy-autoconfig\r\n"
+                     b"Content-Length: " + str(len(body)).encode()
+                     + b"\r\nConnection: close\r\n\r\n" + body)
+        return
     if method == "CONNECT":
         host, _, ports = target.rpartition(":")
         try:
@@ -341,17 +421,41 @@ def set_engine(on):
 # ---------------- proxy hệ thống (WinINET, native) ----------------
 _INET = ctypes.windll.wininet if os.name == "nt" else None
 _REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+_RUN_KEY_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_RUN_VALUE_NAME = "SteamVN proxy cleanup"
+_PAC_URL = "http://127.0.0.1:%d/proxy.pac" % PROXY_PORT
+
+# PAC: chỉ domain Steam đi qua proxy local; mọi traffic khác DIRECT
+# (trước đây bật proxy tĩnh làm TOÀN BỘ web chậm + một số site lỗi).
+PAC_TEXT = """function FindProxyForURL(url, host) {
+    host = host.toLowerCase();
+    var domains = [%s];
+    for (var i = 0; i < domains.length; i++) {
+        var d = domains[i];
+        if (host === d || host.slice(-(d.length + 1)) === "." + d)
+            return "PROXY 127.0.0.1:%d";
+    }
+    return "DIRECT";
+}
+""" % (", ".join('"%s"' % s for s in FRAG_SUFFIXES), PROXY_PORT)
 
 
 def set_sysproxy(on):
     key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _REG_PATH, 0, winreg.KEY_SET_VALUE)
     try:
         if on:
-            winreg.SetValueEx(key, "ProxyServer", 0, winreg.REG_SZ, "127.0.0.1:%d" % PROXY_PORT)
-            winreg.SetValueEx(key, "ProxyOverride", 0, winreg.REG_SZ,
-                             "localhost;127.0.0.1;<local>")
-            winreg.SetValueEx(key, "ProxyEnable", 0, winreg.REG_DWORD, 1)
+            # Dùng PAC: chỉ domain Steam đi qua proxy, mọi traffic khác DIRECT.
+            winreg.SetValueEx(key, "AutoConfigURL", 0, winreg.REG_SZ, _PAC_URL)
+            winreg.SetValueEx(key, "ProxyEnable", 0, winreg.REG_DWORD, 0)
+            try:
+                winreg.DeleteValue(key, "ProxyServer")
+            except FileNotFoundError:
+                pass
         else:
+            try:
+                winreg.DeleteValue(key, "AutoConfigURL")
+            except FileNotFoundError:
+                pass
             winreg.SetValueEx(key, "ProxyEnable", 0, winreg.REG_DWORD, 0)
     finally:
         winreg.CloseKey(key)
@@ -366,12 +470,70 @@ def get_sysproxy():
     except OSError:
         return False
     try:
-        val, _ = winreg.QueryValueEx(key, "ProxyEnable")
-        return bool(val)
-    except FileNotFoundError:
-        return False
+        try:
+            enable, _ = winreg.QueryValueEx(key, "ProxyEnable")
+            if enable:
+                return True
+        except FileNotFoundError:
+            pass
+        try:
+            cfg, _ = winreg.QueryValueEx(key, "AutoConfigURL")
+            return str(cfg).strip().lower() == _PAC_URL
+        except FileNotFoundError:
+            return False
     finally:
         winreg.CloseKey(key)
+
+
+def cleanup_stale_proxy():
+    """Tắt proxy hệ thống nếu nó trỏ về engine của SteamVN mà engine không chạy.
+    Đây là fix cho lỗi 'restart máy bị no internet': proxy còn bật trong
+    registry nhưng app không chạy -> trình duyệt đi vào proxy chết."""
+    if port_in_use(PROXY_PORT):
+        return False  # engine đang chạy thật
+    stale = False
+    try:
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _REG_PATH)
+    except OSError:
+        return False
+    try:
+        try:
+            cfg, _ = winreg.QueryValueEx(key, "AutoConfigURL")
+            if str(cfg).strip().lower() == _PAC_URL:
+                stale = True
+        except FileNotFoundError:
+            pass
+        try:
+            enable, _ = winreg.QueryValueEx(key, "ProxyEnable")
+            if enable:
+                try:
+                    server, _ = winreg.QueryValueEx(key, "ProxyServer")
+                    if str(server).strip() == "127.0.0.1:%d" % PROXY_PORT:
+                        stale = True
+                except FileNotFoundError:
+                    pass
+        except FileNotFoundError:
+            pass
+    finally:
+        winreg.CloseKey(key)
+    if stale:
+        set_sysproxy(False)
+    return stale
+
+
+def ensure_logon_cleanup():
+    """Đăng ký (idempotent, HKCU) việc tự dọn proxy lúc đăng nhập Windows."""
+    if getattr(sys, "frozen", False):
+        cmd = '"%s" --cleanup' % sys.executable
+    else:
+        cmd = '"%s" "%s" --cleanup' % (sys.executable, os.path.join(RES_DIR, "app.py"))
+    try:
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY_PATH, 0,
+                             winreg.KEY_SET_VALUE)
+        winreg.SetValueEx(key, _RUN_VALUE_NAME, 0, winreg.REG_SZ, cmd)
+        winreg.CloseKey(key)
+    except OSError:
+        pass
 
 
 # ---------------- launcher ----------------
@@ -691,6 +853,14 @@ class CtrlServer(ThreadingHTTPServer):
 
 
 def main():
+    # Chế độ dọn dẹp (được đăng ký chạy lúc đăng nhập Windows):
+    # tắt proxy hệ thống nếu nó còn bật mà engine không chạy.
+    if "--cleanup" in sys.argv:
+        cleaned = cleanup_stale_proxy()
+        log("Cleanup luc dang nhap: "
+            + ("da tat proxy he thong cu" if cleaned else "khong can lam gi"))
+        return
+
     # Single-instance: mutex + dò cổng. Instance thứ hai chỉ focus
     # cửa sổ đang có, tuyệt đối không mở thêm cửa sổ mới.
     if not acquire_single_instance():
@@ -715,6 +885,7 @@ def main():
 
     log("SteamVN App khoi dong (control :%d, proxy :%d)"
         % (CTRL_PORT, PROXY_PORT))
+    ensure_logon_cleanup()
     threading.Thread(target=engine_loop, daemon=True).start()
     srv.daemon_threads = True
     # Đóng cửa sổ GUI cũ (nếu còn) rồi mở đúng 1 cửa sổ mới — không tích tụ.
