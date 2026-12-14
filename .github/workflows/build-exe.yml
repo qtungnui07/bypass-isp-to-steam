@@ -1,0 +1,79 @@
+name: Build portable EXE
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller pillow
+
+      - name: Generate app icon
+        run: python tools/make_icon.py
+
+      - name: Build portable exe (PyInstaller)
+        run: >
+          pyinstaller --noconfirm --clean --onefile --noconsole
+          --name SteamVN --icon SteamVN.ico
+          --add-data "gui;gui" app.py
+
+      - name: Smoke test - boot engine + hit control API
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath "dist\SteamVN.exe" -WorkingDirectory "$PWD" -PassThru
+          Start-Sleep -Seconds 8
+          try {
+            $st = Invoke-RestMethod -Uri "http://127.0.0.1:8328/api/status" -TimeoutSec 10
+          } catch {
+            Write-Host "::error::control API did not respond"
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+            exit 1
+          }
+          if (-not $st.ok -or -not $st.engine) {
+            Write-Host "::error::unexpected status: $($st | ConvertTo-Json -Compress)"
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+            exit 1
+          }
+          Write-Host "SMOKE OK -> engine=$($st.engine) port=$($st.port) frag=$($st.frag_ms)ms"
+          Stop-Process -Id $proc.Id -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SteamVN-portable-win64
+          path: |
+            dist/SteamVN.exe
+            README.txt
+
+      - name: Create GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/SteamVN.exe
+            README.txt
+          body: |
+            **SteamVN portable** — bypass ISP SNI/DPI blocks on Steam.
+
+            - Tải `SteamVN.exe` về máy Windows 10/11, double-click là chạy (không cần Python).
+            - Vẫn cần một trình duyệt nhân Chromium (Thorium/Chrome/Edge/Brave) — xem README.
+            - Sau khi tải exe: nếu Windows Defender chặn vì "unrecognized app" → More info → Run anyway.
